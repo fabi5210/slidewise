@@ -1,1 +1,14 @@
-.sw-table-object{box-sizing:border-box;overflow:hidden;font-family:Calibri,Arial,sans-serif}.sw-table-cell{box-sizing:border-box;overflow:hidden;padding:5px 9px;white-space:pre-wrap;font-size:20px;min-width:0;min-height:0}.sw-picture-object{position:relative;width:100%;height:100%;overflow:hidden}.sw-media-object{width:100%;height:100%;object-fit:contain;background:#222}.sw-chart-data{border-collapse:collapse}.sw-chart-data input{width:100px;border:1px solid #ccc;padding:5px}.sw-chart-data th{font-weight:normal}
+/* css/table-media.css — OWNER: M agent. Editing chrome for tables, pictures and media.
+   (Anything that must show up in exported images is styled inline by the renderers.) */
+.sw-tcell-sel::after { content: ''; position: absolute; inset: 0; background: rgba(60, 110, 200, .32); pointer-events: none; }
+#sw-stage-wrap .sw-tcell { cursor: text; }
+
+.sw-obj-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+.sw-obj-field > .sw-input { width: 150px; flex: none; }
+.sw-obj-textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+
+.sw-picstyle { width: 34px; height: 28px; box-sizing: border-box; background: linear-gradient(#8ec5ee 0 55%, #6fae56 55%); }
+
+.sw-media-preview { position: absolute; left: 0; z-index: 5; }
+.sw-media-preview-video { top: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
+.sw-media-preview-audio { top: 100%; width: 280px; margin-left: -104px; }

@@ -342,7 +342,7 @@
     R.addGroup('insert', { id: 'insert-tables', label: 'Tables', order: 20, controls: [
       { type: 'menu', id: 'ins-table', label: 'Table', icon: 'obj-table', size: 'large', menu: function () {
         return [
-          { custom: function (box) { SW.ui.gridPicker({ container: box, rows: 8, cols: 10, onDone: function () { document.body.click(); }, onPick: function (r, c) { SW.cmd.run('insert.table', { rows: r, cols: c }); } }); } },
+          { custom: function (box) { SW.ui.gridPicker({ container: box, rows: 8, cols: 10, onDone: function () { SW.ui.closeMenus(); }, onPick: function (r, c) { SW.cmd.run('insert.table', { rows: r, cols: c }); } }); } },
           { separator: true },
           { label: 'Insert Table…', icon: 'obj-table', cmd: 'insert.table' }
         ];

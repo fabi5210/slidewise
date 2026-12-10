@@ -204,7 +204,7 @@
         return C.palettes.map(function (p) {
           return { custom: function (box) {
             var row = U.el('button', { type: 'button', class: 'sw-palette-row', title: p.name, 'aria-label': p.name }, p.colors.map(function (c) { var s = U.el('i'); s.style.background = SW.color.css(c, theme); return s; }));
-            row.addEventListener('click', function () { SW.cmd.run('chart.colors', p.id); document.body.click(); });
+            row.addEventListener('click', function () { SW.cmd.run('chart.colors', p.id); SW.ui.closeMenus(); });
             box.appendChild(row);
           } };
         });

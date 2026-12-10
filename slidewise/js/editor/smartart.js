@@ -325,14 +325,14 @@
   }
   function target(nodes, W, H) {
     var n = nodes.length, size = Math.min(H, W * 0.6), cx = size / 2, out = [], h = H / n;
+    /* the first item is the outermost ring so the leader lines never cross */
     for (var i = n - 1; i >= 0; i--) {
       var d = size * (i + 1) / n;
-      out.push(box('ellipse', cx - d / 2, H / 2 - d / 2, d, d, null, { color: i }));
+      out.push(box('ellipse', cx - d / 2, H / 2 - d / 2, d, d, null, { color: n - 1 - i, role: (n - 1 - i) % 2 ? 'deco' : 'main' }));
     }
-    nodes.forEach(function (node, i) {
-      var y = i * h + h / 2;
-      out.push(link([[cx, H / 2 - size * i / (2 * n) - size / (4 * n)], [size + W * 0.02, y]]));
-      out.push(label(size + W * 0.03, i * h, W - size - W * 0.03, h, withKids(node), { align: 'l' }));
+    nodes.forEach(function (node, j) {
+      out.push(link([[cx, H / 2 - size * (n - j - 0.5) / (2 * n)], [size + W * 0.02, j * h + h / 2]]));
+      out.push(label(size + W * 0.03, j * h, W - size - W * 0.03, h, withKids(node), { align: 'l' }));
     });
     return out;
   }

@@ -88,8 +88,10 @@
     reg('media.volume', 'Volume', function (v) { setPlay({ volume: v }); });
     reg('media.loop', 'Loop until Stopped', function () { toggle('loop'); }, { isActive: function () { return flag('loop'); } });
     reg('media.rewind', 'Rewind after Playing', function () { toggle('rewind'); }, { isActive: function () { return flag('rewind'); } });
-    reg('media.hide', 'Hide During Show', function () { toggle('hideInShow'); }, { isActive: function () { return flag('hideInShow'); } });
-    reg('media.fullscreen', 'Play Full Screen', function () { toggle('fullscreen'); }, { isActive: function () { return flag('fullscreen'); } });
+    reg('media.hide', 'Hide During Show', function () { toggle('hideInShow'); }, {
+      isActive: function () { return flag('hideInShow'); },
+      isEnabled: function () { return !!SW.objects.selected('audio'); }
+    });
     reg('media.posterFrame', 'Poster Frame', function (mode) {
       var el = current(), id = el.id;
       function apply(ref) { SW.store.mutate('Poster frame', function () { var h = SW.store.find(id); if (h) h.el.poster = ref; }); }
@@ -130,8 +132,8 @@
           return { label: v[0], cmd: 'media.volume', args: v[1], checked: function () { var e = current(); return !!e && (e.play && e.play.volume != null ? e.play.volume : 1) === v[1]; } };
         }) }
       ] },
-      { type: 'col', controls: [check('Loop until Stopped', 'media.loop'), check('Rewind after Playing', 'media.rewind'), check('Hide During Show', 'media.hide')] },
-      { type: 'col', controls: [check('Play Full Screen', 'media.fullscreen')] }
+      { type: 'col', controls: [check('Loop until Stopped', 'media.loop'), check('Rewind after Playing', 'media.rewind'),
+        Object.assign(check('Hide During Show', 'media.hide'), { visible: function () { return !!SW.objects.selected('audio'); } })] }
     ] });
     R.addGroup('mediaformat', { id: 'mf-preview', label: 'Preview', order: 10, controls: [
       { type: 'button', id: 'mf-play', label: 'Play', cmd: 'media.play', icon: 'obj-play', size: 'large', toggle: true }
@@ -145,6 +147,13 @@
       { type: 'color', id: 'mf-border', label: 'Video Border', cmd: 'media.border', none: 'No Outline', size: 'small', get: function () { return { scheme: 'accent1' }; } },
       { type: 'button', id: 'mf-shadow', label: 'Shadow', cmd: 'media.shadow', size: 'small' }
     ] });
+
+    /* apply the saved volume wherever the clip plays (the core audio renderer doesn't set it) */
+    document.addEventListener('play', function (ev) {
+      var host = ev.target.closest && ev.target.closest('.sw-el[data-id]');
+      var hit = host && SW.store.find(host.getAttribute('data-id'));
+      if (hit && hit.el.play && hit.el.play.volume != null) ev.target.volume = U.clamp(hit.el.play.volume, 0, 1);
+    }, true);
 
     SW.editor.registerDoubleClick('video', function () { play(); return true; });
     SW.editor.registerDoubleClick('audio', function () { play(); return true; });
