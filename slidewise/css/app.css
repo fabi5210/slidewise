@@ -1,0 +1,54 @@
+/* Slidewise core app shell layout. OWNER: core (orchestrator).
+   Design tokens (CSS variables) used by every module — use them instead of hard-coded colours so the app can theme (light/dark). */
+:root {
+  --sw-accent: #c43e1c;          /* PowerPoint orange-red */
+  --sw-accent-hover: #a73419;
+  --sw-accent-soft: #fbe9e3;
+  --sw-bg: #f3f3f3;
+  --sw-surface: #ffffff;
+  --sw-surface-2: #f7f7f7;
+  --sw-ribbon-bg: #f3f3f3;
+  --sw-border: #d1d1d1;
+  --sw-border-soft: #e4e4e4;
+  --sw-text: #242424;
+  --sw-text-dim: #616161;
+  --sw-hover: #e6e6e6;
+  --sw-active: #d6d6d6;
+  --sw-selection: #0f6cbd;       /* canvas selection handles */
+  --sw-canvas-bg: #e8e8e8;
+  --sw-shadow: 0 2px 8px rgba(0,0,0,.18);
+  --sw-radius: 4px;
+  --sw-font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --sw-font-size: 12px;
+  --sw-titlebar-h: 40px;
+  --sw-tabs-h: 32px;
+  --sw-status-h: 28px;
+  --sw-thumbs-w: 200px;
+  --sw-sidepane-w: 320px;
+}
+:root[data-theme="dark"] {
+  --sw-bg: #1f1f1f; --sw-surface: #2b2b2b; --sw-surface-2: #333; --sw-ribbon-bg: #2b2b2b; --sw-border: #4a4a4a; --sw-border-soft: #3c3c3c;
+  --sw-text: #f0f0f0; --sw-text-dim: #b0b0b0; --sw-hover: #3d3d3d; --sw-active: #4a4a4a; --sw-canvas-bg: #181818; --sw-accent-soft: #4a2a20;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sw-bg); color: var(--sw-text); font: var(--sw-font-size)/1.3 var(--sw-font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+#sw-app { position: fixed; inset: 0; display: grid; grid-template-rows: auto auto 1fr auto; grid-template-columns: 100%; min-height: 0; }
+#sw-titlebar { min-height: var(--sw-titlebar-h); background: var(--sw-accent); color: #fff; }
+#sw-ribbon { background: var(--sw-ribbon-bg); border-bottom: 1px solid var(--sw-border); }
+#sw-workspace { display: flex; min-height: 0; min-width: 0; background: var(--sw-bg); }
+#sw-thumbs { width: var(--sw-thumbs-w); flex: none; overflow: auto; background: var(--sw-surface-2); border-right: 1px solid var(--sw-border); }
+#sw-center { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.sw-view { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+#sw-view-normal { background: var(--sw-canvas-bg); }
+#sw-stage-wrap { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
+#sw-notes { flex: none; border-top: 1px solid var(--sw-border); background: var(--sw-surface); }
+#sw-sidepane { width: var(--sw-sidepane-w); flex: none; overflow: auto; background: var(--sw-surface); border-left: 1px solid var(--sw-border); }
+#sw-statusbar { min-height: var(--sw-status-h); background: var(--sw-surface-2); border-top: 1px solid var(--sw-border); }
+#sw-backstage { position: fixed; inset: 0; z-index: 3000; background: var(--sw-surface); }
+#sw-overlays { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 5000; }
+#sw-app[data-view="outline"] #sw-thumbs, #sw-app[data-view="sorter"] #sw-thumbs, #sw-app[data-view="reading"] #sw-thumbs { display: none; }
+@media (max-width: 760px) { :root { --sw-thumbs-w: 120px; --sw-sidepane-w: 260px; } }
+@media print { #sw-app { display: none !important; } }

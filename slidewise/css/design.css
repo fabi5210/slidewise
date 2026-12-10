@@ -1,0 +1,24 @@
+/* css/design.css — OWNER: D agent. Design tab, background pane, designer, master view. */
+.sw-d-form label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.sw-d-form .sw-input { width: 200px; }
+.sw-d-dots { display: inline-flex; margin-right: 8px; }
+.sw-d-dots i { width: 12px; height: 14px; display: block; }
+.sw-d-scheme { display: flex; align-items: center; width: 100%; border: 0; background: none; padding: 3px 10px; cursor: pointer; text-align: left; color: inherit; }
+.sw-d-scheme:hover { background: var(--sw-hover); }
+.sw-bg-pane, .sw-designer { padding: 12px; }
+.sw-bg-types label { display: block; margin-bottom: 6px; }
+.sw-bg-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.sw-bg-row > span { width: 110px; flex: none; }
+.sw-bg-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--sw-accent); }
+.sw-bg-row output { width: 40px; text-align: right; }
+.sw-bg-color { width: 52px; height: 24px; border: 1px solid var(--sw-border); border-radius: var(--sw-radius); cursor: pointer; }
+.sw-bg-presets { display: flex; gap: 6px; margin: 10px 0; }
+.sw-bg-presets button { width: 36px; height: 28px; border: 1px solid var(--sw-border); cursor: pointer; }
+.sw-bg-foot { display: flex; gap: 8px; margin-top: 18px; }
+.sw-idea { display: flex; flex-direction: column; gap: 4px; align-items: center; width: 100%; padding: 6px; margin-bottom: 8px; border: 1px solid var(--sw-border); border-radius: 6px; background: var(--sw-surface); cursor: pointer; }
+.sw-idea:hover { border-color: var(--sw-accent); box-shadow: 0 0 0 1px var(--sw-accent); }
+.sw-master-list { display: flex; flex-direction: column; gap: 8px; padding: 8px 6px; }
+.sw-master-item { display: block; border: 0; background: none; padding: 3px; cursor: pointer; align-self: flex-start; }
+.sw-master-item.layout { margin-left: 22px; }
+.sw-master-item.selected { background: var(--sw-accent-soft); }
+.sw-master-item.selected .sw-thumb-frame { box-shadow: 0 0 0 2px var(--sw-accent); }

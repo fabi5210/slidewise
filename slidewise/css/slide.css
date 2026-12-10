@@ -1,0 +1,30 @@
+/* css/slide.css — OWNER: R agent. Slide & element rendering (never uses UI variables: slides render with theme colours). */
+.sw-slide { position: relative; overflow: hidden; background: #fff; flex: none; contain: layout paint; isolation: isolate; color: #000; text-align: left; line-height: normal; font-size: 18px; -webkit-font-smoothing: antialiased; }
+.sw-slide-bg { position: absolute; inset: 0; pointer-events: none; }
+.sw-master-shapes { position: absolute; inset: 0; }
+.sw-mode-edit .sw-master-shapes { pointer-events: none; }
+.sw-el { position: absolute; box-sizing: border-box; transform-origin: 50% 50%; }
+.sw-el > .sw-content { position: absolute; inset: 0; }
+.sw-shape, .sw-image, .sw-group, .sw-ink, .sw-media, .sw-fallback { position: absolute; inset: 0; }
+.sw-shape-svg, .sw-ink-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.sw-text-box { position: absolute; display: flex; flex-direction: column; box-sizing: border-box; }
+.sw-image-clip { position: absolute; inset: 0; overflow: hidden; }
+.sw-image-clip > img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; display: block; }
+.sw-image-border { position: absolute; inset: 0; pointer-events: none; box-sizing: border-box; }
+.sw-imgfx-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.sw-image-missing .sw-image-clip { background: #f0f0f0; display: flex; align-items: center; justify-content: center; color: #888; }
+.sw-image-ph { display: flex; align-items: center; justify-content: center; }
+.sw-media { background: #000; overflow: hidden; }
+.sw-media video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sw-media-badge { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.sw-audio { background: transparent; display: flex; align-items: center; justify-content: center; color: #555; }
+.sw-audio-ic { display: flex; align-items: center; justify-content: center; }
+.sw-render-err, .sw-fallback-lbl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 12px sans-serif; color: #a00; background: repeating-linear-gradient(45deg, #fff4f4, #fff4f4 6px, #fde 6px, #fde 12px); }
+.sw-fallback-lbl { color: #777; background: #f6f6f6; border: 1px dashed #bbb; }
+.sw-mode-edit .sw-hidden-el { display: none; }
+.sw-mode-edit .sw-ph-empty { outline: 1px dashed rgba(0,0,0,.35); outline-offset: -1px; }
+.sw-mode-edit .sw-ph-empty::after { content: ''; position: absolute; inset: 0; }
+.sw-mode-thumb .sw-ph-empty, .sw-mode-thumb .sw-media-badge { display: none; }
+.sw-has-link { cursor: pointer; }
+.sw-thumb-box { position: relative; overflow: hidden; background: #fff; pointer-events: none; }
+.sw-thumb-box > .sw-slide { position: absolute; left: 0; top: 0; }

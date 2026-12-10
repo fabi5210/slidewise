@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slidewise — Presentations</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23C43E1C'/%3E%3Cpath d='M9 8h8a5 5 0 010 10h-4v6H9z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/slide.css">
+<link rel="stylesheet" href="css/editor.css">
+<link rel="stylesheet" href="css/text.css">
+<link rel="stylesheet" href="css/table-media.css">
+<link rel="stylesheet" href="css/charts.css">
+<link rel="stylesheet" href="css/design.css">
+<link rel="stylesheet" href="css/panes.css">
+<link rel="stylesheet" href="css/show.css">
+<link rel="stylesheet" href="css/format.css">
+</head>
+<body>
+<div id="sw-app" data-view="normal">
+  <header id="sw-titlebar"></header>
+  <nav id="sw-ribbon" aria-label="Ribbon"></nav>
+  <main id="sw-workspace">
+    <aside id="sw-thumbs"></aside>
+    <section id="sw-center">
+      <div id="sw-view-normal" class="sw-view">
+        <div id="sw-stage-wrap"></div>
+        <div id="sw-notes"></div>
+      </div>
+      <div id="sw-view-outline" class="sw-view" hidden></div>
+      <div id="sw-view-sorter" class="sw-view" hidden></div>
+      <div id="sw-view-notes" class="sw-view" hidden></div>
+      <div id="sw-view-reading" class="sw-view" hidden></div>
+    </section>
+    <aside id="sw-sidepane" hidden></aside>
+  </main>
+  <footer id="sw-statusbar"></footer>
+  <div id="sw-backstage" hidden></div>
+  <div id="sw-overlays"></div>
+</div>
+<script src="vendor/jszip.min.js"></script>
+<script src="js/core/util.js"></script>
+<script src="js/core/bus.js"></script>
+<script src="js/core/color.js"></script>
+<script src="js/core/model.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/ui/icons.js"></script>
+<script src="js/ui/widgets.js"></script>
+<script src="js/data/shapes-geom.js"></script>
+<script src="js/data/themes.js"></script>
+<script src="js/data/table-styles.js"></script>
+<script src="js/render/effects.js"></script>
+<script src="js/render/render.js"></script>
+<script src="js/render/raster.js"></script>
+<script src="js/editor/text.js"></script>
+<script src="js/editor/text-format.js"></script>
+<script src="js/editor/text-dialogs.js"></script>
+<script src="js/editor/wordart.js"></script>
+<script src="js/editor/find.js"></script>
+<script src="js/charts/render.js"></script>
+<script src="js/charts/ooxml.js"></script>
+<script src="js/charts/data-editor.js"></script>
+<script src="js/editor/table.js"></script>
+<script src="js/editor/picture.js"></script>
+<script src="js/editor/smartart.js"></script>
+<script src="js/editor/equation.js"></script>
+<script src="js/editor/icons-lib.js"></script>
+<script src="js/editor/stage.js"></script>
+<script src="js/editor/selection.js"></script>
+<script src="js/editor/snap.js"></script>
+<script src="js/editor/transform.js"></script>
+<script src="js/editor/clipboard.js"></script>
+<script src="js/editor/arrange.js"></script>
+<script src="js/editor/rulers.js"></script>
+<script src="js/editor/tools.js"></script>
+<script src="js/editor/contextmenu.js"></script>
+<script src="js/editor/selection-pane.js"></script>
+<script src="js/editor/connectors.js"></script>
+<script src="js/editor/freeform.js"></script>
+<script src="js/editor/merge-shapes.js"></script>
+<script src="js/editor/shapes-ui.js"></script>
+<script src="js/ui/ribbon.js"></script>
+<script src="js/ui/titlebar.js"></script>
+<script src="js/ui/backstage.js"></script>
+<script src="js/ui/palette.js"></script>
+<script src="js/ui/format-pane.js"></script>
+<script src="js/ui/styles-presets.js"></script>
+<script src="js/ui/shape-format.js"></script>
+<script src="js/ui/format-painter.js"></script>
+<script src="js/ui/views.js"></script>
+<script src="js/ui/thumbs.js"></script>
+<script src="js/ui/sorter.js"></script>
+<script src="js/ui/outline.js"></script>
+<script src="js/ui/notes.js"></script>
+<script src="js/ui/statusbar.js"></script>
+<script src="js/ui/slides-cmds.js"></script>
+<script src="js/ui/sections.js"></script>
+<script src="js/ui/comments.js"></script>
+<script src="js/ui/review.js"></script>
+<script src="js/ui/view-tab.js"></script>
+<script src="js/ui/design-tab.js"></script>
+<script src="js/ui/master-view.js"></script>
+<script src="js/ui/designer.js"></script>
+<script src="js/ui/templates.js"></script>
+<script src="js/ui/slide-size.js"></script>
+<script src="js/editor/text-tabs.js"></script>
+<script src="js/editor/table-ui.js"></script>
+<script src="js/editor/picture-ui.js"></script>
+<script src="js/editor/media-ui.js"></script>
+<script src="js/editor/smartart-ui.js"></script>
+<script src="js/charts/ui.js"></script>
+<script src="js/ui/tab-draw.js"></script>
+<script src="js/show/transitions.js"></script>
+<script src="js/show/animations.js"></script>
+<script src="js/show/ink.js"></script>
+<script src="js/show/presenter.js"></script>
+<script src="js/show/slideshow.js"></script>
+<script src="js/show/rehearse.js"></script>
+<script src="js/show/anim-pane.js"></script>
+<script src="js/show/tabs.js"></script>
+<script src="js/io/pptx-export.js"></script>
+<script src="js/io/pptx-import.js"></script>
+<script src="js/io/export.js"></script>
+<script src="js/io/print.js"></script>
+<script src="js/io/autosave.js"></script>
+<script src="js/io/file.js"></script>
+<script src="js/core/app.js"></script>
+</body>
+</html>

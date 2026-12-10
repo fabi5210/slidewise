@@ -1,0 +1,136 @@
+.sw-stage-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 0 minmax(0, 1fr) / 0 minmax(0, 1fr);
+  overflow: hidden;
+}
+.sw-stage-grid.sw-rulers-visible {
+  grid-template: 19px minmax(0, 1fr) / 19px minmax(0, 1fr);
+}
+.sw-ruler-h,
+.sw-ruler-v,
+.sw-ruler-corner {
+  position: relative;
+  overflow: hidden;
+  background: var(--sw-surface-2);
+  color: var(--sw-text-dim);
+  user-select: none;
+}
+.sw-viewport {
+  position: relative;
+  overflow: auto;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.sw-viewport [contenteditable='true'] {
+  user-select: text;
+}
+.sw-canvas {
+  position: relative;
+}
+.sw-page {
+  position: absolute;
+  background: white;
+  box-shadow: 0 1px 5px #0003;
+}
+.sw-holder {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+.sw-overlay,
+.sw-ov-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sw-handle {
+  box-sizing: border-box;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  background: white;
+  border: 1.5px solid var(--sw-selection);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.sw-h-rotate {
+  width: 11px;
+  height: 11px;
+}
+.sw-h-adjust {
+  background: #ffc336;
+  border-color: #945e00;
+}
+.sw-h-diamond {
+  border-radius: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.sw-marquee,
+.sw-tool-preview {
+  position: absolute;
+  border: 1px solid var(--sw-selection);
+  background: rgba(15, 108, 189, 0.09);
+}
+.sw-lock-badge {
+  position: absolute;
+}
+.sw-pan-ready {
+  cursor: grab !important;
+}
+.sw-panning {
+  cursor: grabbing !important;
+}
+.sw-tool-active {
+  cursor: crosshair;
+}
+.sw-guide {
+  position: absolute;
+  border-color: #b56f52;
+  border-style: dashed;
+  border-width: 0;
+  opacity: 0.65;
+}
+.sw-guide-v {
+  top: 0;
+  bottom: 0;
+  border-left-width: 1px;
+}
+.sw-guide-h {
+  left: 0;
+  right: 0;
+  border-top-width: 1px;
+}
+.sw-selection-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 5px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.sw-selection-row[aria-selected='true'] {
+  background: var(--sw-accent-soft);
+}
+.sw-selection-row input {
+  min-width: 0;
+  flex: 1;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.sw-selection-row input:focus {
+  border-color: var(--sw-selection);
+  background: var(--sw-surface);
+}
+.sw-selection-row button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}

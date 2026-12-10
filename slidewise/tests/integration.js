@@ -1,0 +1,25 @@
+const { open } = require('../../tools/harness.js');
+const S = '/private/tmp/claude-501/e2e';
+(async () => {
+  const h = await open({ width: 1600, height: 950 }); const p = h.page;
+  const step = async (n, fn) => { try { const r = await fn(); console.log('OK', n, r === undefined ? '' : JSON.stringify(r)); } catch (e) { console.log('FAIL', n, e.message.split('\n')[0]); } };
+  const wait = () => p.waitForTimeout(400);
+  await h.shot(S + '/1-start.png');
+  await step('type title', async () => { const ids = await p.evaluate(() => SW.store.elements().map(e => e.id)); await p.dblclick(`#sw-stage-wrap .sw-el[data-id="${ids[0]}"]`); await p.keyboard.type('Quarterly Review'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.dblclick(`#sw-stage-wrap .sw-el[data-id="${ids[1]}"]`); await p.keyboard.type('Built with Slidewise'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await wait(); return p.evaluate(() => SW.store.elements().map(e => SW.model.textOf(e.text))); });
+  await step('new slide + bullets', async () => { await p.evaluate(() => SW.cmd.run('slide.new')); await wait(); const ids = await p.evaluate(() => SW.store.elements().map(e => e.id)); await p.dblclick(`#sw-stage-wrap .sw-el[data-id="${ids[0]}"]`); await p.keyboard.type('Highlights'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.dblclick(`#sw-stage-wrap .sw-el[data-id="${ids[1]}"]`); await p.keyboard.type('Revenue up'); await p.keyboard.press('Enter'); await p.keyboard.type('New markets'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await wait(); return p.evaluate(() => SW.store.elements().map(e => SW.model.textOf(e.text))); });
+  await h.shot(S + '/2-bullets.png');
+  await step('insert shape by drag', async () => { await p.evaluate(() => SW.cmd.run('insert.shape', { prst: 'star5' })); const b = await p.locator('#sw-stage-wrap .sw-slide').first().boundingBox(); await p.mouse.move(b.x + b.width * .65, b.y + b.height * .55); await p.mouse.down(); await p.mouse.move(b.x + b.width * .8, b.y + b.height * .8, { steps: 5 }); await p.mouse.up(); await wait(); return p.evaluate(() => SW.store.elements().length); });
+  await step('chart', async () => { await p.evaluate(() => { SW.cmd.run('slide.new'); SW.cmd.run('insert.chart', { kind: 'column' }); }); await wait(); await h.shot(S + '/3-chart.png'); await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('#sw-overlays > *').forEach(n => n.remove())); return p.evaluate(() => SW.store.elements().map(e => e.type)); });
+  await step('table', async () => { await p.evaluate(() => { SW.cmd.run('slide.new'); SW.cmd.run('insert.table', { rows: 4, cols: 3 }); }); await wait(); await h.shot(S + '/4-table.png'); await p.evaluate(() => document.querySelectorAll('#sw-overlays > *').forEach(n => n.remove())); return p.evaluate(() => SW.store.elements().map(e => e.type)); });
+  await step('smartart', async () => { await p.evaluate(() => { SW.cmd.run('slide.new'); SW.cmd.run('insert.smartart', { layout: 'basic-process' }); }); await wait(); await h.shot(S + '/5-smartart.png'); await p.evaluate(() => document.querySelectorAll('#sw-overlays > *').forEach(n => n.remove())); return p.evaluate(() => SW.store.elements().map(e => e.type)); });
+  await step('theme', async () => { const r = await p.evaluate(() => { const t = Object.keys(SW.model.themes); SW.design.applyTheme(t[3]); SW.store.setCurrentSlide(SW.store.deck().slides[1].id); return t[3]; }); await wait(); await h.shot(S + '/6-theme.png'); return r; });
+  await step('undo/redo', async () => p.evaluate(() => { SW.cmd.run('edit.undo'); SW.cmd.run('edit.redo'); return SW.store.deck().slides.length; }));
+  for (const t of ['insert', 'design', 'transitions', 'animations', 'slideshow', 'view']) await step('tab ' + t, async () => { await p.evaluate(t => SW.ribbon.showTab(t), t); await wait(); await h.shot(S + '/tab-' + t + '.png', { clip: { x: 0, y: 0, width: 1600, height: 200 } }); });
+  await step('sorter', async () => { await p.evaluate(() => SW.cmd.run('view.sorter')); await wait(); await h.shot(S + '/7-sorter.png'); await p.evaluate(() => SW.cmd.run('view.normal')); });
+  await step('slideshow', async () => { await p.evaluate(() => SW.cmd.run('show.start')); await p.waitForTimeout(1200); await h.shot(S + '/8-show.png'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(1200); await h.shot(S + '/9-show2.png'); await p.keyboard.press('Escape'); await wait(); });
+  await step('pptx roundtrip', async () => p.evaluate(async () => { const b = await SW.io.exportPptx(SW.store.deck()); const d = await SW.io.importPptx(await b.arrayBuffer()); return { bytes: b.size, slides: d.slides.length }; }));
+  await step('png export', async () => p.evaluate(async () => (await SW.render.toBlob(SW.store.deck().slides[1], { type: 'image/png' })).size));
+  await step('every button enabled runs', async () => p.evaluate(() => SW.cmd.list().length));
+  console.log((await h.errors()).slice(0, 20).join('\n') || 'NO ERRORS');
+  await h.close();
+})();

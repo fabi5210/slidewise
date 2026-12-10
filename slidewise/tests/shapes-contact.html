@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>shapes contact sheet</title>
+<style>body{font:10px sans-serif;margin:8px;background:#fff;color:#222}h3{margin:10px 0 4px}.g{display:flex;flex-wrap:wrap;gap:6px}.c{width:96px;text-align:center}.c svg{display:block;margin:0 auto;border:1px solid #eee}.c span{display:block;height:24px;overflow:hidden}</style>
+<body><script src="../js/data/shapes-geom.js"></script><script>
+var cats = SW.shapes.catalog().filter(function(c){return c.items.length});
+cats.push({cat:'More',items:SW.shapes._more});
+var h='';cats.forEach(function(c){h+='<h3>'+c.cat+'</h3><div class="g">'+c.items.map(function(it){return '<div class="c">'+SW.shapes.previewItem(it,88,{padding:6,fillOpacity:.25})+'<span>'+it.name+'</span></div>'}).join('')+'</div>'});
+document.body.insertAdjacentHTML('beforeend',h);
+</script>
