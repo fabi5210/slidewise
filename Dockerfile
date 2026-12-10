@@ -7,5 +7,3 @@ COPY slidewise/assets /usr/share/nginx/html/assets
 COPY slidewise/css /usr/share/nginx/html/css
 COPY slidewise/js /usr/share/nginx/html/js
 COPY slidewise/vendor /usr/share/nginx/html/vendor
-
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
