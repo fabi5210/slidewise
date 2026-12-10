@@ -1,0 +1,7 @@
+*
+!nginx.conf
+!slidewise/index.html
+!slidewise/assets
+!slidewise/css
+!slidewise/js
+!slidewise/vendor

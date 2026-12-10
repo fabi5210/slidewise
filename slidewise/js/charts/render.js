@@ -1,148 +1,509 @@
-/* svg-charts.js - dependency-free SVG chart renderer (classic script). Returns an SVG *string*.
- *   SvgCharts.render({kind:'column', grouping:'clustered', cats:['Q1','Q2'], series:[{name:'A', vals:[1,2], color:'#4472C4'}], opts:{title:'x', legend:'b', dataLabels:true}}, 480, 300)
- * kind: column | bar | line | area | pie | doughnut | scatter | radar
- * grouping (column/bar/area): clustered | stacked | percentStacked   (line/area/scatter: opts.smooth, opts.markers)
- * scatter series: {name, xs:[...], vals:[...]}   (vals = y)
- * All sizes are in the same units as w,h (pt==px in the deck model).
- */
-(function (root) {
+/* js/charts/render.js — OWNER: C agent. Dependency-free SVG charts that follow the slide theme.
+   Public API
+     SW.charts.defaultChart(kind) -> chart model
+     SW.charts.render(chart, w, h, ctx) -> SVGElement          (ctx.theme supplies colours and font)
+     SW.charts.seriesColor(chart, i, theme) -> css colour
+     SW.charts.palettes ; SW.charts.styles ; SW.charts.types   (types: gallery entries for the Insert Chart dialog)
+     SW.charts.groupNodesForAnim(svg, build) -> [[node]]       (by series or by category) */
+(function () {
   'use strict';
-  var PAL = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47', '#264478', '#9E480E', '#636363', '#997300'];
-  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function f(n) { return +n.toFixed(2); }
-  function fmt(v) { var a = Math.abs(v); if (a >= 1e9) return f(v / 1e9) + 'B'; if (a >= 1e6) return f(v / 1e6) + 'M'; if (a >= 1e4) return f(v / 1e3) + 'K'; return String(+v.toFixed(2)); }
+  var SW = window.SW, U = SW.util;
+  var C = SW.charts = SW.charts || {};
 
-  // "nice" axis scale (1-2-5 steps)
-  function niceScale(min, max, target) {
-    target = target || 5; if (min === max) { max = min + 1; }
-    var span = max - min, raw = span / target, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
-    var step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
-    return { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step, step: step };
+  function accents(list) { return list.map(function (n) { return { scheme: 'accent' + n }; }); }
+  function shades(n) {
+    var base = 'accent' + n;
+    return [{ scheme: base }, { scheme: base, lumMod: 0.65 }, { scheme: base, lumMod: 0.6, lumOff: 0.4 }, { scheme: base, lumMod: 0.5 }, { scheme: base, lumMod: 0.4, lumOff: 0.6 }, { scheme: base, lumMod: 0.8, lumOff: 0.2 }];
   }
-  function ticks(sc) { var t = []; for (var v = sc.min; v <= sc.max + sc.step * 1e-9; v += sc.step) t.push(+v.toFixed(10)); return t; }
+  C.palettes = [
+    { id: 'colorful1', name: 'Colorful Palette 1', colors: accents([1, 2, 3, 4, 5, 6]) },
+    { id: 'colorful2', name: 'Colorful Palette 2', colors: accents([1, 3, 5, 2, 4, 6]) },
+    { id: 'colorful3', name: 'Colorful Palette 3', colors: accents([2, 4, 6, 1, 3, 5]) },
+    { id: 'colorful4', name: 'Colorful Palette 4', colors: accents([6, 5, 4, 3, 2, 1]) }
+  ].concat([1, 2, 3, 4, 5, 6].map(function (n) { return { id: 'mono' + n, name: 'Monochromatic Accent ' + n, colors: shades(n) }; }));
 
-  function render(ch, W, H) {
-    var o = ch.opts || {}, fs = o.fontSize || 11, font = o.font || 'Calibri, Carlito, Arial, sans-serif', ink = o.textColor || '#595959', grid = o.gridColor || '#D9D9D9';
-    var S = ch.series || [], cats = ch.cats || [], kind = ch.kind || 'column', grouping = ch.grouping || 'clustered';
-    S.forEach(function (s, i) { s.color = s.color || PAL[i % PAL.length]; });
-    var out = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="' + esc(font) + '" font-size="' + fs + '" fill="' + ink + '">'];
-    var top = 8, bot = 8, left = 8, right = 8;
-    if (o.title) { out.push('<text x="' + W / 2 + '" y="' + (fs * 1.6) + '" text-anchor="middle" font-size="' + fs * 1.5 + '" fill="#404040">' + esc(o.title) + '</text>'); top += fs * 2.4; }
-    var legendPos = o.legend === undefined ? 'b' : o.legend;
-    var pieLike = kind === 'pie' || kind === 'doughnut';
-    var legendItems = pieLike ? cats.map(function (c, i) { return { name: c, color: (S[0] && S[0].colors && S[0].colors[i]) || PAL[i % PAL.length] }; }) : S.map(function (s) { return { name: s.name, color: s.color }; });
-    if (legendPos && legendPos !== 'none' && legendItems.length) {
-      if (legendPos === 'b' || legendPos === 't') {
-        var lw = 0, items = legendItems.map(function (it) { var w = 16 + it.name.length * fs * .55 + 12; lw += w; return w; }), x = (W - lw) / 2, y = legendPos === 'b' ? H - 10 : top + fs;
-        legendItems.forEach(function (it, i) { out.push('<rect x="' + f(x) + '" y="' + (y - 8) + '" width="9" height="9" fill="' + it.color + '"/><text x="' + f(x + 13) + '" y="' + y + '">' + esc(it.name) + '</text>'); x += items[i]; });
-        if (legendPos === 'b') bot += fs * 2; else top += fs * 2;
-      } else { // right
-        var maxw = Math.max.apply(null, legendItems.map(function (i) { return i.name.length; })) * fs * .55 + 22, x0 = W - maxw - 6, y0 = H / 2 - legendItems.length * fs * .75;
-        legendItems.forEach(function (it, i) { out.push('<rect x="' + f(x0) + '" y="' + f(y0 + i * fs * 1.5) + '" width="9" height="9" fill="' + it.color + '"/><text x="' + f(x0 + 13) + '" y="' + f(y0 + i * fs * 1.5 + 9) + '">' + esc(it.name) + '</text>'); });
-        right += maxw + 10;
-      }
-    }
-    var cx0 = left, cy0 = top, cw = W - left - right, chh = H - top - bot;
+  C.styles = [
+    { id: 1, name: 'Style 1' },
+    { id: 2, name: 'Style 2', noGrid: true, labels: true },
+    { id: 3, name: 'Style 3', gradient: true },
+    { id: 4, name: 'Style 4', bg: 'tint' },
+    { id: 5, name: 'Style 5', bg: 'dark' },
+    { id: 6, name: 'Style 6', bg: 'dark', gradient: true },
+    { id: 7, name: 'Style 7', outline: true },
+    { id: 8, name: 'Style 8', rounded: true, noGrid: true }
+  ];
 
-    if (pieLike) {
-      var vals = (S[0] ? S[0].vals : []).map(function (v) { return Math.max(0, v); }), tot = vals.reduce(function (a, b) { return a + b; }, 0) || 1;
-      var r = Math.min(cw, chh) / 2 - 4, cx = cx0 + cw / 2, cy = cy0 + chh / 2, hole = kind === 'doughnut' ? r * ((o.holeSize || 50) / 100) : 0, a0 = (o.firstSliceAng || 0) * Math.PI / 180 - Math.PI / 2;
-      vals.forEach(function (v, i) {
-        var a1 = a0 + v / tot * 2 * Math.PI, large = a1 - a0 > Math.PI ? 1 : 0, col = legendItems[i].color, d;
-        if (v / tot > .9999) d = 'M' + f(cx - r) + ' ' + f(cy) + 'A' + r + ' ' + r + ' 0 1 1 ' + f(cx + r) + ' ' + f(cy) + 'A' + r + ' ' + r + ' 0 1 1 ' + f(cx - r) + ' ' + f(cy) + (hole ? 'M' + f(cx - hole) + ' ' + f(cy) + 'A' + hole + ' ' + hole + ' 0 1 0 ' + f(cx + hole) + ' ' + f(cy) + 'A' + hole + ' ' + hole + ' 0 1 0 ' + f(cx - hole) + ' ' + f(cy) : '') + 'Z';
-        else {
-          var p = function (rad, a) { return f(cx + rad * Math.cos(a)) + ' ' + f(cy + rad * Math.sin(a)); };
-          d = 'M' + p(r, a0) + 'A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p(r, a1) + (hole ? 'L' + p(hole, a1) + 'A' + hole + ' ' + hole + ' 0 ' + large + ' 0 ' + p(hole, a0) : 'L' + f(cx) + ' ' + f(cy)) + 'Z';
-        }
-        out.push('<path d="' + d + '" fill="' + col + '" fill-rule="evenodd" stroke="#fff" stroke-width="1.5"/>');
-        if (o.dataLabels && v > 0) { var am = (a0 + a1) / 2, rr = hole ? (r + hole) / 2 : r * .65; out.push('<text x="' + f(cx + rr * Math.cos(am)) + '" y="' + f(cy + rr * Math.sin(am) + fs * .35) + '" text-anchor="middle" fill="#fff" font-weight="bold">' + (o.showPercent === false ? fmt(v) : Math.round(v / tot * 100) + '%') + '</text>'); }
-        a0 = a1;
-      });
-      out.push('</svg>'); return out.join('');
-    }
+  C.types = [
+    ['column-clustered', 'Column', 'Clustered Column', { kind: 'column', grouping: 'clustered' }],
+    ['column-stacked', 'Column', 'Stacked Column', { kind: 'column', grouping: 'stacked' }],
+    ['column-percent', 'Column', '100% Stacked Column', { kind: 'column', grouping: 'percent' }],
+    ['line', 'Line', 'Line', { kind: 'line', grouping: 'clustered', markers: false }],
+    ['line-markers', 'Line', 'Line with Markers', { kind: 'line', grouping: 'clustered', markers: true }],
+    ['line-stacked', 'Line', 'Stacked Line', { kind: 'line', grouping: 'stacked', markers: false }],
+    ['line-smooth', 'Line', 'Smooth Line', { kind: 'line', grouping: 'clustered', smooth: true, markers: false }],
+    ['pie', 'Pie', 'Pie', { kind: 'pie' }],
+    ['doughnut', 'Pie', 'Doughnut', { kind: 'doughnut' }],
+    ['bar-clustered', 'Bar', 'Clustered Bar', { kind: 'bar', grouping: 'clustered' }],
+    ['bar-stacked', 'Bar', 'Stacked Bar', { kind: 'bar', grouping: 'stacked' }],
+    ['bar-percent', 'Bar', '100% Stacked Bar', { kind: 'bar', grouping: 'percent' }],
+    ['area', 'Area', 'Area', { kind: 'area', grouping: 'clustered' }],
+    ['area-stacked', 'Area', 'Stacked Area', { kind: 'area', grouping: 'stacked' }],
+    ['area-percent', 'Area', '100% Stacked Area', { kind: 'area', grouping: 'percent' }],
+    ['scatter', 'X Y (Scatter)', 'Scatter', { kind: 'scatter' }],
+    ['scatter-lines', 'X Y (Scatter)', 'Scatter with Lines', { kind: 'scatter', lines: true }],
+    ['bubble', 'X Y (Scatter)', 'Bubble', { kind: 'bubble' }],
+    ['stock', 'Stock', 'High-Low-Close', { kind: 'stock' }],
+    ['radar', 'Radar', 'Radar', { kind: 'radar' }],
+    ['radar-filled', 'Radar', 'Filled Radar', { kind: 'radar', filled: true }],
+    ['combo', 'Combo', 'Clustered Column - Line', { kind: 'combo' }],
+    ['waterfall', 'Waterfall', 'Waterfall', { kind: 'waterfall' }],
+    ['funnel', 'Funnel', 'Funnel', { kind: 'funnel' }]
+  ].map(function (t) { return { id: t[0], category: t[1], name: t[2], props: t[3] }; });
 
-    if (kind === 'radar') {
-      var n = cats.length, all = [].concat.apply([], S.map(function (s) { return s.vals; })), sc = niceScale(0, Math.max.apply(null, all), 4), tk = ticks(sc);
-      var R = Math.min(cw, chh) / 2 - fs * 1.8, cx = cx0 + cw / 2, cy = cy0 + chh / 2;
-      var pt = function (i, v) { var a = -Math.PI / 2 + i * 2 * Math.PI / n, rr = v / sc.max * R; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
-      tk.slice(1).forEach(function (t) { out.push('<polygon points="' + cats.map(function (_, i) { return pt(i, t).map(f).join(','); }).join(' ') + '" fill="none" stroke="' + grid + '"/>'); });
-      cats.forEach(function (c, i) { var e = pt(i, sc.max), l = pt(i, sc.max * 1.12); out.push('<line x1="' + f(cx) + '" y1="' + f(cy) + '" x2="' + f(e[0]) + '" y2="' + f(e[1]) + '" stroke="' + grid + '"/><text x="' + f(l[0]) + '" y="' + f(l[1] + fs * .35) + '" text-anchor="middle">' + esc(c) + '</text>'); });
-      S.forEach(function (s) { var pts = s.vals.map(function (v, i) { return pt(i, v).map(f).join(','); }).join(' '); out.push('<polygon points="' + pts + '" fill="' + s.color + '" fill-opacity="' + (o.radarFill ? .25 : 0) + '" stroke="' + s.color + '" stroke-width="2"/>'); });
-      out.push('</svg>'); return out.join('');
+  C.defaultChart = function (kind) {
+    var type = C.types.filter(function (t) { return t.id === kind; })[0];
+    var props = type ? type.props : { kind: kind || 'column' };
+    kind = props.kind;
+    var chart = {
+      kind: kind, grouping: 'clustered',
+      title: { show: true, text: 'Chart Title' },
+      legend: { show: true, pos: 'b' },
+      cats: ['Category 1', 'Category 2', 'Category 3', 'Category 4'],
+      series: [{ name: 'Series 1', vals: [4.3, 2.5, 3.5, 4.5] }, { name: 'Series 2', vals: [2.4, 4.4, 1.8, 2.8] }, { name: 'Series 3', vals: [2, 2, 3, 5] }],
+      axes: { cat: { show: true }, val: { show: true, grid: true } },
+      labels: { show: false, value: true },
+      style: 1, palette: 'colorful1'
+    };
+    if (kind === 'pie' || kind === 'doughnut') {
+      chart.title.text = 'Sales';
+      chart.cats = ['1st Qtr', '2nd Qtr', '3rd Qtr', '4th Qtr'];
+      chart.series = [{ name: 'Sales', vals: [8.2, 3.2, 1.4, 1.2] }];
+    } else if (kind === 'scatter' || kind === 'bubble') {
+      chart.cats = ['', '', '', ''];
+      chart.series = [{ name: 'Y-Values', x: [0.7, 1.8, 2.6, 3.4], vals: [2.7, 3.2, 0.8, 2.2] }];
+      if (kind === 'bubble') chart.series[0].size = [10, 4, 8, 6];
+    } else if (kind === 'stock') {
+      chart.cats = ['Jan', 'Feb', 'Mar', 'Apr', 'May'];
+      chart.series = [{ name: 'High', vals: [55, 57, 62, 59, 66] }, { name: 'Low', vals: [41, 44, 49, 46, 51] }, { name: 'Close', vals: [48, 54, 52, 55, 63] }];
+    } else if (kind === 'waterfall') {
+      chart.cats = ['Start', 'Sales', 'Services', 'Costs', 'Tax', 'Total'];
+      chart.series = [{ name: 'Amount', vals: [100, 60, 25, -45, -20, 120] }];
+      chart.totals = [0, 5];
+      chart.legend.show = false;
+    } else if (kind === 'funnel') {
+      chart.cats = ['Leads', 'Qualified', 'Proposals', 'Negotiations', 'Closed'];
+      chart.series = [{ name: 'Count', vals: [500, 360, 240, 150, 90] }];
+      chart.legend.show = false;
+    } else if (kind === 'combo') {
+      chart.series[2] = { name: 'Series 3', kind: 'line', vals: [3, 4.6, 3.8, 5.2] };
     }
+    if (type) Object.assign(chart, U.clone(props));
+    return chart;
+  };
 
-    // ---- axis charts: column/bar/line/area/scatter ----
-    var horizontal = kind === 'bar', isScatter = kind === 'scatter';
-    var stacked = grouping === 'stacked' || grouping === 'percentStacked', pct = grouping === 'percentStacked';
-    var vmin = 0, vmax = 0, xmin = 0, xmax = 0;
-    if (isScatter) {
-      var ys = [].concat.apply([], S.map(function (s) { return s.vals; })), xs = [].concat.apply([], S.map(function (s) { return s.xs; }));
-      vmin = Math.min.apply(null, ys.concat(0)); vmax = Math.max.apply(null, ys); xmin = Math.min.apply(null, xs.concat(0)); xmax = Math.max.apply(null, xs);
-    } else if (pct) { vmin = 0; vmax = 1; }
-    else if (stacked || kind === 'area' && grouping === 'stacked') {
-      cats.forEach(function (_, i) { var pos = 0, neg = 0; S.forEach(function (s) { var v = s.vals[i] || 0; if (v >= 0) pos += v; else neg += v; }); vmax = Math.max(vmax, pos); vmin = Math.min(vmin, neg); });
-    } else { S.forEach(function (s) { s.vals.forEach(function (v) { vmax = Math.max(vmax, v); vmin = Math.min(vmin, v); }); }); }
-    var vs = pct ? { min: 0, max: 1, step: .2 } : niceScale(vmin, vmax, 5), xsC = isScatter ? niceScale(xmin, xmax, 6) : null;
-    var vt = ticks(vs), lblW = Math.max.apply(null, vt.map(function (t) { return (pct ? Math.round(t * 100) + '%' : fmt(t)).length; })) * fs * .6 + 8;
-    var catLblH = fs * 1.8, px0 = cx0 + (horizontal ? Math.max(lblW * .6, Math.max.apply(null, cats.map(function (c) { return String(c).length; }).concat(1)) * fs * .55 + 8) : lblW), py0 = cy0 + fs * .6, px1 = cx0 + cw - 8, py1 = cy0 + chh - catLblH;
-    var pw = px1 - px0, ph = py1 - py0;
-    var vpos = function (v) { return horizontal ? px0 + (v - vs.min) / (vs.max - vs.min) * pw : py1 - (v - vs.min) / (vs.max - vs.min) * ph; };
-    var tickText = function (t) { return pct ? Math.round(t * 100) + '%' : fmt(t); };
-    // gridlines + value axis labels
-    vt.forEach(function (t) {
-      if (horizontal) { var x = vpos(t); out.push('<line x1="' + f(x) + '" y1="' + f(py0) + '" x2="' + f(x) + '" y2="' + f(py1) + '" stroke="' + grid + '"/><text x="' + f(x) + '" y="' + f(py1 + fs * 1.3) + '" text-anchor="middle">' + tickText(t) + '</text>'); }
-      else { var y = vpos(t); out.push('<line x1="' + f(px0) + '" y1="' + f(y) + '" x2="' + f(px1) + '" y2="' + f(y) + '" stroke="' + grid + '"/><text x="' + f(px0 - 6) + '" y="' + f(y + fs * .35) + '" text-anchor="end">' + tickText(t) + '</text>'); }
-    });
-    if (isScatter) {
-      ticks(xsC).forEach(function (t) { var x = px0 + (t - xsC.min) / (xsC.max - xsC.min) * pw; out.push('<line x1="' + f(x) + '" y1="' + f(py0) + '" x2="' + f(x) + '" y2="' + f(py1) + '" stroke="' + grid + '"/><text x="' + f(x) + '" y="' + f(py1 + fs * 1.3) + '" text-anchor="middle">' + fmt(t) + '</text>'); });
-      S.forEach(function (s) { s.vals.forEach(function (v, i) { var x = px0 + (s.xs[i] - xsC.min) / (xsC.max - xsC.min) * pw; out.push('<circle cx="' + f(x) + '" cy="' + f(vpos(v)) + '" r="' + (o.markerSize || 4) + '" fill="' + s.color + '"/>'); }); });
-      out.push('</svg>'); return out.join('');
-    }
-    var n = cats.length, band = (horizontal ? ph : pw) / Math.max(1, n), zero = vpos(Math.max(vs.min, 0));
-    // category labels
-    cats.forEach(function (c, i) { var m = (i + .5) * band; if (horizontal) out.push('<text x="' + f(px0 - 6) + '" y="' + f(py0 + m + fs * .35) + '" text-anchor="end">' + esc(c) + '</text>'); else out.push('<text x="' + f(px0 + m) + '" y="' + f(py1 + fs * 1.3) + '" text-anchor="middle">' + esc(c) + '</text>'); });
-    if (kind === 'column' || kind === 'bar') {
-      var gap = (o.gapWidth == null ? 150 : o.gapWidth) / 100, k = stacked ? 1 : S.length, bw = band / (k + gap);
-      cats.forEach(function (_, i) {
-        var posAcc = 0, negAcc = 0, tot = 0; if (pct) S.forEach(function (s) { tot += Math.abs(s.vals[i] || 0); });
-        S.forEach(function (s, si) {
-          var v = s.vals[i] || 0; if (pct) v = tot ? v / tot : 0; var a, b;
-          if (stacked) { if (v >= 0) { a = posAcc; posAcc += v; b = posAcc; } else { a = negAcc; negAcc += v; b = negAcc; } } else { a = 0; b = v; }
-          var off = stacked ? (band - bw) / 2 : (band - bw * k) / 2 + si * bw, p1 = vpos(a), p2 = vpos(b), rect;
-          if (horizontal) rect = [Math.min(p1, p2), py0 + i * band + off, Math.abs(p2 - p1), bw]; else rect = [px0 + i * band + off, Math.min(p1, p2), bw, Math.abs(p2 - p1)];
-          out.push('<rect x="' + f(rect[0]) + '" y="' + f(rect[1]) + '" width="' + f(rect[2]) + '" height="' + f(rect[3]) + '" fill="' + s.color + '"/>');
-          if (o.dataLabels) out.push('<text x="' + f(horizontal ? rect[0] + rect[2] + 3 : rect[0] + rect[2] / 2) + '" y="' + f(horizontal ? rect[1] + rect[3] / 2 + fs * .35 : rect[1] - 3) + '" text-anchor="' + (horizontal ? 'start' : 'middle') + '">' + (pct ? Math.round(v * 100) + '%' : fmt(s.vals[i] || 0)) + '</text>');
-        });
-      });
-      out.push('<line x1="' + f(horizontal ? zero : px0) + '" y1="' + f(horizontal ? py0 : zero) + '" x2="' + f(horizontal ? zero : px1) + '" y2="' + f(horizontal ? py1 : zero) + '" stroke="#BFBFBF"/>');
-    } else { // line / area
-      var acc = new Array(n).fill(0);
-      S.forEach(function (s) {
-        var pts = s.vals.map(function (v, i) { var base = acc[i]; if (grouping === 'stacked') acc[i] += v; return [px0 + (i + .5) * band, vpos(grouping === 'stacked' ? acc[i] : v), vpos(base)]; });
-        var d = o.smooth ? smoothPath(pts) : pts.map(function (p, i) { return (i ? 'L' : 'M') + f(p[0]) + ' ' + f(p[1]); }).join('');
-        if (kind === 'area') out.push('<path d="' + d + 'L' + f(pts[n - 1][0]) + ' ' + f(grouping === 'stacked' ? pts[n - 1][2] : zero) + (grouping === 'stacked' ? pts.slice().reverse().map(function (p) { return 'L' + f(p[0]) + ' ' + f(p[2]); }).join('') : 'L' + f(pts[0][0]) + ' ' + f(zero)) + 'Z" fill="' + s.color + '" fill-opacity=".75"/>');
-        else out.push('<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="' + (o.lineWidth || 2.25) + '" stroke-linejoin="round" stroke-linecap="round"/>');
-        if (kind === 'line' && o.markers !== false) pts.forEach(function (p) { out.push('<circle cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="3.5" fill="' + s.color + '"/>'); });
-        if (o.dataLabels) pts.forEach(function (p, i) { out.push('<text x="' + f(p[0]) + '" y="' + f(p[1] - 6) + '" text-anchor="middle">' + fmt(s.vals[i]) + '</text>'); });
-      });
-    }
-    out.push('</svg>'); return out.join('');
+  function themeOf(ctx) { return (ctx && ctx.theme) || SW.model.currentTheme(); }
+  C.seriesColorValue = function (chart, i) {
+    var ser = chart.series && chart.series[i];
+    if (ser && ser.color) return ser.color;
+    return paletteColor(chart, i);
+  };
+  function paletteColor(chart, i) {
+    var pal = C.palettes.filter(function (p) { return p.id === chart.palette; })[0] || C.palettes[0];
+    var base = pal.colors[i % pal.colors.length], round = Math.floor(i / pal.colors.length);
+    return round ? Object.assign({}, base, { lumMod: Math.max(0.3, (base.lumMod || 1) - 0.25 * round) }) : base;
   }
-  // Catmull-Rom -> cubic Bezier
-  function smoothPath(p) {
-    if (p.length < 3) return p.map(function (q, i) { return (i ? 'L' : 'M') + f(q[0]) + ' ' + f(q[1]); }).join('');
-    var d = 'M' + f(p[0][0]) + ' ' + f(p[0][1]);
-    for (var i = 0; i < p.length - 1; i++) {
-      var p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2, t = 1 / 6;
-      d += 'C' + f(p1[0] + (p2[0] - p0[0]) * t) + ' ' + f(p1[1] + (p2[1] - p0[1]) * t) + ' ' + f(p2[0] - (p3[0] - p1[0]) * t) + ' ' + f(p2[1] - (p3[1] - p1[1]) * t) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
+  C.seriesColor = function (chart, i, theme) { return SW.color.css(C.seriesColorValue(chart, i), theme); };
+
+  /* ------------------------------------------------------------------ helpers */
+  function n2(n) { return Math.round(n * 100) / 100; }
+  function esc(s) { return U.esc(String(s == null ? '' : s)); }
+  function num(v) { v = +v; return isFinite(v) ? v : 0; }
+  function formatValue(v, fmt) {
+    if (fmt && fmt !== 'General') {
+      var decimals = (/\.(0+)/.exec(fmt) || [])[1];
+      var d = decimals ? decimals.length : 0;
+      if (fmt.indexOf('%') >= 0) return (v * 100).toFixed(d) + '%';
+      var s = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: fmt.indexOf(',') >= 0 });
+      return (v < 0 ? '-' : '') + (fmt.indexOf('$') >= 0 ? '$' : '') + s;
+    }
+    var a = Math.abs(v);
+    if (a >= 1e9) return n2(v / 1e9) + 'B';
+    if (a >= 1e6) return n2(v / 1e6) + 'M';
+    if (a >= 1e4) return n2(v / 1e3) + 'K';
+    return String(n2(v));
+  }
+  function scaleFor(values, axis, includeZero) {
+    var lo = Math.min.apply(null, values.concat(includeZero ? [0] : []));
+    var hi = Math.max.apply(null, values.concat(includeZero ? [0] : []));
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+    if (lo === hi) hi = lo + 1;
+    var raw = (hi - lo) / 5, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+    var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+    var min = Math.floor(lo / step) * step, max = Math.ceil(hi * 1.0001 / step) * step;
+    if (lo >= 0 && min < 0) min = 0;
+    if (axis && axis.min != null && isFinite(axis.min) && axis.min !== '') min = +axis.min;
+    if (axis && axis.max != null && isFinite(axis.max) && axis.max !== '') max = +axis.max;
+    if (max <= min) max = min + step;
+    var ticks = [];
+    for (var v = min; v <= max + step * 1e-6 && ticks.length < 60; v += step) ticks.push(+v.toFixed(10));
+    return { min: min, max: max, ticks: ticks };
+  }
+  function linePath(points, smooth) {
+    if (!points.length) return '';
+    var d = 'M' + n2(points[0][0]) + ' ' + n2(points[0][1]);
+    for (var i = 1; i < points.length; i++) {
+      if (!smooth) { d += 'L' + n2(points[i][0]) + ' ' + n2(points[i][1]); continue; }
+      var p0 = points[i - 2] || points[i - 1], p1 = points[i - 1], p2 = points[i], p3 = points[i + 1] || p2;
+      d += 'C' + n2(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + n2(p1[1] + (p2[1] - p0[1]) / 6) + ' ' +
+        n2(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + n2(p2[1] - (p3[1] - p1[1]) / 6) + ' ' + n2(p2[0]) + ' ' + n2(p2[1]);
     }
     return d;
   }
-  root.SW._svgCharts = { render: render, niceScale: niceScale, palette: PAL };
-})(typeof window !== 'undefined' ? window : globalThis);
 
-(function(){ 'use strict'; var SW=window.SW; SW.charts=SW.charts||{};
-SW.charts.defaultChart=function(kind){return {kind:kind||'column',grouping:'clustered',title:{show:true,text:'Chart Title'},legend:{show:true,pos:'b'},cats:['Category 1','Category 2','Category 3','Category 4'],series:[{name:'Series 1',vals:[4.3,2.5,3.5,4.5]},{name:'Series 2',vals:[2.4,4.4,1.8,2.8]},{name:'Series 3',vals:[2,2,3,5]}],axes:{cat:{show:true},val:{show:true,grid:true}},labels:{show:false},style:1};};
-SW.charts.render=function(chart,w,h){var c=SW.util.clone(chart||SW.charts.defaultChart()); c.grouping=c.grouping==='percent'?'percentStacked':c.grouping; c.series.forEach(function(s){s.xs=s.x||s.vals.map(function(_,i){return i+1;});}); c.opts={title:c.title&&c.title.show?c.title.text:'',legend:c.legend&&c.legend.show?c.legend.pos:'none',dataLabels:c.labels&&c.labels.show}; var div=document.createElement('div'); div.innerHTML=SW._svgCharts.render(c,Math.max(1,w),Math.max(1,h)); return div.firstChild;};
-SW.onReady(function(){if(SW.render && SW.render.registerType) SW.render.registerType('chart',function(e,ctx){return SW.charts.render(e.chart,e.w,e.h,ctx);});},30);
+  /* ------------------------------------------------------------------ renderer */
+  var gradientId = 0;
+  C.render = function (model, w, h, ctx) {
+    var chart = model || C.defaultChart();
+    var theme = themeOf(ctx);
+    var W = Math.max(40, w || 480), H = Math.max(30, h || 320);
+    var style = C.styles.filter(function (s) { return s.id === chart.style; })[0] || C.styles[0];
+    var dark = style.bg === 'dark';
+    function color(v) { return SW.color.css(v, theme); }
+    var text = color(dark ? { scheme: 'lt1' } : { scheme: 'tx1', lumMod: 0.75, lumOff: 0.25 });
+    var gridColor = color(dark ? { scheme: 'lt1', alpha: 0.22 } : { scheme: 'tx1', alpha: 0.14 });
+    var axisColor = color(dark ? { scheme: 'lt1', alpha: 0.5 } : { scheme: 'tx1', alpha: 0.3 });
+    var separator = color(dark ? { scheme: 'dk1', lumMod: 0.75, lumOff: 0.25 } : { scheme: 'bg1' });
+    var font = SW.model.cssFont('+mn', theme).replace(/"/g, "'");
+    var fs = U.clamp(Math.min(W, H * 1.6) / 48, 8, 18);
+    var cats = chart.cats || [], series = chart.series || [];
+    var kind = chart.kind || 'column';
+    var pie = kind === 'pie' || kind === 'doughnut';
+    var labels = chart.labels && chart.labels.show || style.labels;
+    var axes = chart.axes || {}, valAxis = axes.val || {}, catAxis = axes.cat || {};
+    var defs = [], out = [], fills = {};
+
+    function fillOf(value) {
+      var css = color(value);
+      if (!style.gradient) return css;
+      if (!fills[css]) {
+        var id = 'swcg' + (++gradientId);
+        defs.push('<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + css + '"/><stop offset="1" stop-color="' + css + '" stop-opacity="0.55"/></linearGradient>');
+        fills[css] = 'url(#' + id + ')';
+      }
+      return fills[css];
+    }
+    function serFill(i) { return fillOf(C.seriesColorValue(chart, i)); }
+    function pointColor(j) { var s = series[0] || {}; return (s.colors && s.colors[j]) || paletteColor(chart, j); }
+    function label(x, y, str, opts) {
+      opts = opts || {};
+      out.push('<text x="' + n2(x) + '" y="' + n2(y) + '" text-anchor="' + (opts.anchor || 'middle') + '"' + (opts.size ? ' font-size="' + n2(opts.size) + '"' : '') +
+        (opts.fill ? ' fill="' + opts.fill + '"' : '') + (opts.bold ? ' font-weight="bold"' : '') + (opts.rotate ? ' transform="rotate(' + opts.rotate + ' ' + n2(x) + ' ' + n2(y) + ')"' : '') + '>' + esc(str) + '</text>');
+    }
+    function rect(x, y, rw, rh, fill, s, c) {
+      out.push('<rect data-s="' + s + '" data-c="' + c + '" x="' + n2(x) + '" y="' + n2(y) + '" width="' + n2(Math.max(0, rw)) + '" height="' + n2(Math.max(0, rh)) + '" fill="' + fill + '"' +
+        (style.rounded ? ' rx="' + n2(Math.min(rw, rh) / 4) + '"' : '') + (style.outline ? ' stroke="' + text + '" stroke-width="1"' : '') + '/>');
+    }
+    function clip(str, width, size) {
+      str = String(str);
+      var max = Math.max(1, Math.floor(width / ((size || fs) * 0.52)));
+      return str.length > max ? str.slice(0, Math.max(1, max - 1)) + '…' : str;
+    }
+
+    if (style.bg) out.push('<rect width="' + W + '" height="' + H + '" fill="' + color(dark ? { scheme: 'dk1', lumMod: 0.75, lumOff: 0.25 } : { scheme: 'accent1', lumMod: 0.1, lumOff: 0.9 }) + '"/>');
+
+    var left = 6, right = W - 6, top = 6, bottom = H - 6;
+    if (chart.title && chart.title.show && chart.title.text) {
+      label(W / 2, top + fs * 1.5, clip(chart.title.text, W, fs * 1.45), { size: fs * 1.45 });
+      top += fs * 2.5;
+    }
+
+    /* legend */
+    if (chart.legend && chart.legend.show) {
+      var items = [];
+      if (pie || kind === 'funnel') cats.forEach(function (c, i) { items.push({ name: c, fill: color(pointColor(i)) }); });
+      else if (kind === 'waterfall') items = [{ name: 'Increase', fill: color(paletteColor(chart, 0)) }, { name: 'Decrease', fill: color(paletteColor(chart, 1)) }, { name: 'Total', fill: color(paletteColor(chart, 2)) }];
+      else series.forEach(function (s, i) { items.push({ name: s.name, fill: color(C.seriesColorValue(chart, i)) }); });
+      var pos = chart.legend.pos || 'b', sw = fs * 0.75;
+      var widths = items.map(function (it) { return sw + 6 + String(it.name).length * fs * 0.52 + fs * 1.2; });
+      var swatch = function (it, x, y) {
+        out.push('<rect x="' + n2(x) + '" y="' + n2(y - sw + 1) + '" width="' + n2(sw) + '" height="' + n2(sw) + '" fill="' + it.fill + '"/>');
+      };
+      if (pos === 't' || pos === 'b') {
+        var rows = [[]], used = 0;
+        items.forEach(function (it, i) {
+          if (used + widths[i] > W - 12 && rows[rows.length - 1].length) { rows.push([]); used = 0; }
+          rows[rows.length - 1].push(i); used += widths[i];
+        });
+        var rowH = fs * 1.5, y = pos === 't' ? top + fs : bottom - (rows.length - 1) * rowH - 3;
+        rows.forEach(function (row) {
+          var x = (W - row.reduce(function (a, i) { return a + widths[i]; }, 0)) / 2;
+          row.forEach(function (i) { swatch(items[i], x, y); label(x + sw + 5, y, items[i].name, { anchor: 'start' }); x += widths[i]; });
+          y += rowH;
+        });
+        if (pos === 't') top += rows.length * rowH + 4; else bottom -= rows.length * rowH + 4;
+      } else if (items.length) {
+        var lw = Math.min(W * 0.35, Math.max.apply(null, widths));
+        var lx = pos === 'l' ? left : right - lw, ly = (top + bottom) / 2 - items.length * fs * 0.75 + fs;
+        items.forEach(function (it, i) { swatch(it, lx, ly + i * fs * 1.6); label(lx + sw + 5, ly + i * fs * 1.6, clip(it.name, lw - sw - 6), { anchor: 'start' }); });
+        if (pos === 'l') left += lw; else right -= lw;
+      }
+    }
+
+    if (pie) drawPie();
+    else if (kind === 'radar') drawRadar();
+    else if (kind === 'funnel') drawFunnel();
+    else drawCartesian();
+
+    function drawPie() {
+      var vals = ((series[0] || {}).vals || []).map(function (v) { return Math.max(0, num(v)); });
+      var total = vals.reduce(function (a, b) { return a + b; }, 0);
+      var r = Math.max(2, Math.min(right - left, bottom - top) / 2 - 4), cx = (left + right) / 2, cy = (top + bottom) / 2;
+      var hole = kind === 'doughnut' ? r * 0.55 : 0, a = -Math.PI / 2;
+      function at(rad, ang) { return n2(cx + rad * Math.cos(ang)) + ' ' + n2(cy + rad * Math.sin(ang)); }
+      if (!total) { out.push('<circle cx="' + n2(cx) + '" cy="' + n2(cy) + '" r="' + n2(r) + '" fill="none" stroke="' + gridColor + '"/>'); return; }
+      vals.forEach(function (v, i) {
+        if (!v) return;
+        var sweep = Math.min(v / total * Math.PI * 2, Math.PI * 2 - 0.0001), b = a + sweep, big = sweep > Math.PI ? 1 : 0;
+        var d = 'M' + at(r, a) + 'A' + n2(r) + ' ' + n2(r) + ' 0 ' + big + ' 1 ' + at(r, b) +
+          (hole ? 'L' + at(hole, b) + 'A' + n2(hole) + ' ' + n2(hole) + ' 0 ' + big + ' 0 ' + at(hole, a) : 'L' + n2(cx) + ' ' + n2(cy)) + 'Z';
+        out.push('<path data-s="0" data-c="' + i + '" d="' + d + '" fill="' + fillOf(pointColor(i)) + '" stroke="' + separator + '" stroke-width="1.5"/>');
+        if (labels) {
+          var l = chart.labels || {}, parts = [];
+          if (l.cat) parts.push(cats[i]);
+          if (l.value && !l.percent) parts.push(formatValue(v, valAxis.numFmt));
+          if (l.percent || !parts.length) parts.push(Math.round(v / total * 100) + '%');
+          var mid = a + sweep / 2, rr = hole ? (r + hole) / 2 : r * 0.66;
+          label(cx + rr * Math.cos(mid), cy + rr * Math.sin(mid) + fs * 0.35, parts.join(', '), { fill: SW.color.contrastText(pointColor(i), theme), bold: true });
+        }
+        a = b;
+      });
+    }
+
+    function drawRadar() {
+      var n = Math.max(3, cats.length);
+      var all = [].concat.apply([], series.map(function (s) { return (s.vals || []).map(num); }));
+      var sc = scaleFor(all, valAxis, true);
+      var R = Math.max(4, Math.min(right - left, bottom - top) / 2 - fs * 1.6), cx = (left + right) / 2, cy = (top + bottom) / 2;
+      function pt(i, v) {
+        var ang = -Math.PI / 2 + i * 2 * Math.PI / n, r = (v - sc.min) / (sc.max - sc.min) * R;
+        return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+      }
+      function poly(values) { return values.map(function (v, i) { return pt(i, v).map(n2).join(','); }).join(' '); }
+      sc.ticks.forEach(function (t) {
+        var ring = [];
+        for (var i = 0; i < n; i++) ring.push(t);
+        out.push('<polygon points="' + poly(ring) + '" fill="none" stroke="' + gridColor + '"/>');
+        label(cx - 4, pt(0, t)[1] + fs * 0.3, formatValue(t, valAxis.numFmt), { anchor: 'end', size: fs * 0.85 });
+      });
+      for (var i = 0; i < n; i++) {
+        var end = pt(i, sc.max), lp = pt(i, sc.max + (sc.max - sc.min) * (fs * 1.2 / R));
+        out.push('<line x1="' + n2(cx) + '" y1="' + n2(cy) + '" x2="' + n2(end[0]) + '" y2="' + n2(end[1]) + '" stroke="' + gridColor + '"/>');
+        label(lp[0], lp[1] + fs * 0.35, cats[i] || '');
+      }
+      series.forEach(function (s, si) {
+        var c = color(C.seriesColorValue(chart, si));
+        var vals = [];
+        for (var i = 0; i < n; i++) vals.push(num((s.vals || [])[i]));
+        out.push('<polygon data-s="' + si + '" data-c="0" points="' + poly(vals) + '" fill="' + (chart.filled ? c : 'none') + '" fill-opacity="0.35" stroke="' + c + '" stroke-width="2.25"/>');
+      });
+    }
+
+    function drawFunnel() {
+      var vals = ((series[0] || {}).vals || []).map(function (v) { return Math.max(0, num(v)); });
+      var max = Math.max.apply(null, vals.concat(1));
+      var lw = Math.min((right - left) * 0.25, Math.max.apply(null, cats.map(function (c) { return String(c).length; }).concat(1)) * fs * 0.55 + 10);
+      var band = (bottom - top) / Math.max(1, vals.length), cx = (left + lw + right) / 2;
+      vals.forEach(function (v, i) {
+        var bw = v / max * (right - left - lw - 10);
+        label(left + lw - 4, top + band * i + band / 2 + fs * 0.35, clip(cats[i] || '', lw), { anchor: 'end' });
+        rect(cx - bw / 2, top + band * i + band * 0.08, bw, band * 0.84, serFill(0), 0, i);
+        label(cx, top + band * i + band / 2 + fs * 0.35, formatValue(v, valAxis.numFmt), { fill: SW.color.contrastText(C.seriesColorValue(chart, 0), theme) });
+      });
+    }
+
+    function drawCartesian() {
+      var xy = kind === 'scatter' || kind === 'bubble';
+      var horizontal = kind === 'bar';
+      var percent = chart.grouping === 'percent' && /^(column|bar|line|area)$/.test(kind);
+      var stacked = percent || (chart.grouping === 'stacked' && /^(column|bar|line|area)$/.test(kind));
+      var n = Math.max(1, cats.length);
+      function val(s, i) { return num((s.vals || [])[i]); }
+      var totals = [];
+      for (var i = 0; i < n; i++) totals.push(series.reduce(function (a, s) { return a + Math.abs(val(s, i)); }, 0));
+      function scaled(s, i) { return percent ? (totals[i] ? val(s, i) / totals[i] : 0) : val(s, i); }
+      var domain = [];
+      var falls = [];
+      if (kind === 'waterfall') {
+        var run = 0;
+        (series[0] ? series[0].vals : []).forEach(function (v, i) {
+          v = num(v);
+          var total = (chart.totals || []).indexOf(i) >= 0;
+          var from = total ? 0 : run, to = total ? v : run + v;
+          run = to;
+          falls.push({ from: from, to: to, v: v, type: total ? 2 : v < 0 ? 1 : 0 });
+          domain.push(from, to);
+        });
+      } else if (stacked) {
+        for (i = 0; i < n; i++) {
+          var pos = 0, neg = 0;
+          series.forEach(function (s) { var v = scaled(s, i); if (v >= 0) pos += v; else neg += v; });
+          domain.push(pos, neg);
+        }
+      } else {
+        series.forEach(function (s) { if (!s.axis2) domain = domain.concat((s.vals || []).map(num)); });
+      }
+      var sc = scaleFor(domain, valAxis, kind !== 'stock' && !xy);
+      if (percent) { sc = { min: Math.min(0, sc.min), max: 1, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1] }; if (sc.min < 0) { sc.min = -1; sc.ticks = [-1, -0.5, 0, 0.5, 1]; } }
+      var second = series.filter(function (s) { return s.axis2; });
+      var sc2 = second.length ? scaleFor([].concat.apply([], second.map(function (s) { return (s.vals || []).map(num); })), null, true) : null;
+      function tickText(t) { return percent ? Math.round(t * 100) + '%' : formatValue(t, valAxis.numFmt); }
+      var showVal = valAxis.show !== false, showCat = catAxis.show !== false;
+      var xs = null;
+      if (xy) {
+        var allX = [].concat.apply([], series.map(function (s) { return (s.x || (s.vals || []).map(function (_, j) { return j + 1; })).map(num); }));
+        xs = scaleFor(allX, catAxis, true);
+      }
+
+      if (valAxis.title) { if (horizontal) { label((left + right) / 2, bottom - 3, valAxis.title); bottom -= fs * 1.6; } else { label(left + fs, (top + bottom) / 2, valAxis.title, { rotate: -90 }); left += fs * 1.7; } }
+      if (catAxis.title) { if (horizontal) { label(left + fs, (top + bottom) / 2, catAxis.title, { rotate: -90 }); left += fs * 1.7; } else { label((left + right) / 2, bottom - 3, catAxis.title); bottom -= fs * 1.6; } }
+
+      var valW = Math.max.apply(null, sc.ticks.map(function (t) { return tickText(t).length; })) * fs * 0.56 + 8;
+      var catW = Math.min((right - left) * 0.3, Math.max.apply(null, cats.map(function (c) { return String(c).length; }).concat(1)) * fs * 0.54 + 8);
+      var x0 = left + (horizontal ? (showCat ? catW : 4) : (showVal ? valW : 4));
+      var x1 = right - (sc2 ? valW : fs * 0.6);
+      var y0 = top + fs * 0.7;
+      var y1 = bottom - ((horizontal ? showVal : showCat) ? fs * 1.7 : 4);
+      var pw = Math.max(1, x1 - x0), ph = Math.max(1, y1 - y0);
+      function V(v, s) {
+        s = s || sc;
+        var t = (U.clamp(v, s.min, s.max) - s.min) / (s.max - s.min);
+        return horizontal ? x0 + t * pw : y1 - t * ph;
+      }
+      function line(ax, ay, bx, by, c) { out.push('<line x1="' + n2(ax) + '" y1="' + n2(ay) + '" x2="' + n2(bx) + '" y2="' + n2(by) + '" stroke="' + c + '"/>'); }
+      sc.ticks.forEach(function (t) {
+        var p = V(t);
+        if (valAxis.grid !== false && !style.noGrid) { if (horizontal) line(p, y0, p, y1, gridColor); else line(x0, p, x1, p, gridColor); }
+        if (showVal) { if (horizontal) label(p, y1 + fs * 1.4, tickText(t)); else label(x0 - 6, p + fs * 0.35, tickText(t), { anchor: 'end' }); }
+      });
+      if (sc2) sc2.ticks.forEach(function (t) { label(x1 + 6, V(t, sc2) + fs * 0.35, formatValue(t), { anchor: 'start' }); });
+      var zero = V(Math.max(sc.min, Math.min(0, sc.max)));
+
+      if (xy) {
+        var X = function (v) { return x0 + (v - xs.min) / (xs.max - xs.min) * pw; };
+        xs.ticks.forEach(function (t) {
+          if (catAxis.grid) line(X(t), y0, X(t), y1, gridColor);
+          if (showCat) label(X(t), y1 + fs * 1.4, formatValue(t));
+        });
+        line(x0, zero, x1, zero, axisColor);
+        var maxSize = Math.max.apply(null, [].concat.apply([], series.map(function (s) { return (s.size || [1]).map(num); })).concat(1));
+        series.forEach(function (s, si) {
+          var c = color(C.seriesColorValue(chart, si));
+          var pts = (s.vals || []).map(function (v, j) { return [X(num(s.x ? s.x[j] : j + 1)), V(num(v))]; });
+          if (chart.lines) out.push('<path data-s="' + si + '" data-c="0" d="' + linePath(pts, chart.smooth) + '" fill="none" stroke="' + c + '" stroke-width="2.25"/>');
+          pts.forEach(function (p, j) {
+            var r = kind === 'bubble' ? Math.sqrt(Math.max(0, num(s.size ? s.size[j] : 1)) / maxSize) * Math.min(pw, ph) * 0.12 : fs * 0.38;
+            out.push('<circle data-s="' + si + '" data-c="' + j + '" cx="' + n2(p[0]) + '" cy="' + n2(p[1]) + '" r="' + n2(r) + '" fill="' + serFill(si) + '"' + (kind === 'bubble' ? ' fill-opacity="0.75"' : '') + '/>');
+            if (labels) label(p[0], p[1] - r - 3, formatValue(num(s.vals[j]), valAxis.numFmt));
+          });
+        });
+        return;
+      }
+
+      var band = (horizontal ? ph : pw) / n;
+      function centre(i) { return horizontal ? y1 - (i + 0.5) * band : x0 + (i + 0.5) * band; }
+      if (catAxis.grid) for (i = 0; i <= n; i++) { if (horizontal) line(x0, y0 + i * band, x1, y0 + i * band, gridColor); else line(x0 + i * band, y0, x0 + i * band, y1, gridColor); }
+      if (showCat) cats.forEach(function (c, j) {
+        if (horizontal) label(x0 - 6, centre(j) + fs * 0.35, clip(c, catW), { anchor: 'end' });
+        else label(centre(j), y1 + fs * 1.4, clip(c, band));
+      });
+
+      var bars = [], lines = [];
+      series.forEach(function (s, si) {
+        var k = kind === 'combo' ? (s.kind === 'line' ? 'line' : 'column') : kind;
+        (k === 'column' || k === 'bar' ? bars : lines).push({ s: s, i: si });
+      });
+
+      if (kind === 'waterfall') {
+        falls.forEach(function (f, j) {
+          var a = V(f.from), b = V(f.to), bw = band * 0.65;
+          rect(centre(j) - bw / 2, Math.min(a, b), bw, Math.abs(b - a), fillOf(paletteColor(chart, f.type)), 0, j);
+          if (j < falls.length - 1) line(centre(j) + bw / 2, b, centre(j + 1) - bw / 2, b, axisColor);
+          if (labels) label(centre(j), Math.min(a, b) - 4, formatValue(f.v, valAxis.numFmt));
+        });
+      } else if (kind === 'stock') {
+        var o = series.length > 3 ? 1 : 0, high = series[o] || {}, low = series[o + 1] || {}, close = series[o + 2] || {};
+        cats.forEach(function (_, j) {
+          var cx = centre(j);
+          out.push('<line data-s="0" data-c="' + j + '" x1="' + n2(cx) + '" x2="' + n2(cx) + '" y1="' + n2(V(val(high, j))) + '" y2="' + n2(V(val(low, j))) + '" stroke="' + text + '" stroke-width="1.5"/>');
+          if (o) {
+            var open = val(series[0], j), end = val(close, j);
+            rect(cx - band * 0.15, Math.min(V(open), V(end)), band * 0.3, Math.abs(V(open) - V(end)), color(paletteColor(chart, end >= open ? 0 : 1)), 0, j);
+          } else rect(cx, V(val(close, j)) - 2, band * 0.18, 4, color(paletteColor(chart, 2)), 2, j);
+          if (labels) label(cx, V(val(high, j)) - 4, formatValue(val(close, j), valAxis.numFmt));
+        });
+      } else if (bars.length) {
+        var count = stacked ? 1 : bars.length, gap = (chart.gapWidth == null ? 150 : chart.gapWidth) / 100;
+        var bar = band / (count + gap);
+        cats.forEach(function (_, j) {
+          var up = 0, down = 0;
+          bars.forEach(function (entry, k) {
+            var v = scaled(entry.s, j), from = 0, to = v;
+            if (stacked) { if (v >= 0) { from = up; up += v; to = up; } else { from = down; down += v; to = down; } }
+            var slot = stacked ? 0 : (horizontal ? count - 1 - k : k);
+            var off = centre(j) - bar * count / 2 + slot * bar;
+            var a = from === 0 ? zero : V(from), b = V(to);
+            if (horizontal) rect(Math.min(a, b), off, Math.abs(b - a), bar, serFill(entry.i), entry.i, j);
+            else rect(off, Math.min(a, b), bar, Math.abs(b - a), serFill(entry.i), entry.i, j);
+            if (labels) {
+              var str = formatValue(val(entry.s, j), valAxis.numFmt);
+              var inside = stacked ? { fill: SW.color.contrastText(C.seriesColorValue(chart, entry.i), theme) } : {};
+              if (horizontal) label(stacked ? (a + b) / 2 : b + 4, off + bar / 2 + fs * 0.35, str, Object.assign({ anchor: stacked ? 'middle' : 'start' }, inside));
+              else label(off + bar / 2, stacked ? (a + b) / 2 + fs * 0.35 : Math.min(a, b) - 4, str, inside);
+            }
+          });
+        });
+      }
+      if (kind !== 'waterfall' && kind !== 'stock') {
+        var acc = [];
+        lines.forEach(function (entry) {
+          var c = color(C.seriesColorValue(chart, entry.i));
+          var base = [], pts = [];
+          for (var j = 0; j < n; j++) {
+            var v = scaled(entry.s, j);
+            base.push([centre(j), stacked ? V(acc[j] || 0) : zero]);
+            if (stacked) { acc[j] = (acc[j] || 0) + v; v = acc[j]; }
+            pts.push([centre(j), V(v, entry.s.axis2 ? sc2 : sc)]);
+          }
+          if (kind === 'area') {
+            var back = base.slice().reverse().map(function (p) { return 'L' + n2(p[0]) + ' ' + n2(p[1]); }).join('');
+            out.push('<path data-s="' + entry.i + '" data-c="0" d="' + linePath(pts, false) + back + 'Z" fill="' + serFill(entry.i) + '" fill-opacity="' + (stacked ? 1 : 0.7) + '"/>');
+          } else {
+            out.push('<path data-s="' + entry.i + '" data-c="0" d="' + linePath(pts, chart.smooth) + '" fill="none" stroke="' + c + '" stroke-width="' + n2(Math.max(1.5, fs / 4.5)) + '" stroke-linejoin="round" stroke-linecap="round"/>');
+            if (chart.markers !== false) pts.forEach(function (p, j) { out.push('<circle data-s="' + entry.i + '" data-c="' + j + '" cx="' + n2(p[0]) + '" cy="' + n2(p[1]) + '" r="' + n2(fs * 0.3) + '" fill="' + c + '"/>'); });
+          }
+          if (labels) pts.forEach(function (p, j) { label(p[0], p[1] - 6, formatValue(val(entry.s, j), valAxis.numFmt)); });
+        });
+      }
+      if (horizontal) line(zero, y0, zero, y1, axisColor); else line(x0, zero, x1, zero, axisColor);
+    }
+
+    var holder = document.createElement('div');
+    holder.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="sw-chart-svg" width="' + n2(W) + '" height="' + n2(H) + '" viewBox="0 0 ' + n2(W) + ' ' + n2(H) + '" font-family="' + esc(font) + '" font-size="' + n2(fs) + '" fill="' + text + '" style="display:block;overflow:hidden">' +
+      (defs.length ? '<defs>' + defs.join('') + '</defs>' : '') + out.join('') + '</svg>';
+    return holder.firstChild;
+  };
+
+  C.groupNodesForAnim = function (svg, build) {
+    var key = /cat/i.test(build) ? 'data-c' : 'data-s';
+    var groups = {};
+    Array.prototype.forEach.call(svg.querySelectorAll('[data-s]'), function (node) {
+      var k = node.getAttribute(key);
+      (groups[k] = groups[k] || []).push(node);
+    });
+    return Object.keys(groups).sort(function (a, b) { return a - b; }).map(function (k) { return groups[k]; });
+  };
+
+  SW.onReady(function () {
+    SW.render.registerType('chart', function (el, ctx) { return C.render(el.chart, el.w, el.h, ctx); });
+  }, 30);
 })();
